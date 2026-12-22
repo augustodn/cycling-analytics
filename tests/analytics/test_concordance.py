@@ -1,4 +1,5 @@
 import unittest
+from math import inf, nextafter
 from datetime import UTC, datetime, timedelta
 
 from cycling.analytics.concordance import analyze_power_hr_windows
@@ -46,16 +47,23 @@ class PowerHRWindowTests(unittest.TestCase):
             (datetime(2026, 1, 1, tzinfo=UTC) + timedelta(seconds=480)).isoformat(),
         )
 
+    def test_fractional_hr_zone_boundaries(self):
+        for index, bound in enumerate((122, 135, 146, 156, 160, 165)):
+            for value, zone in ((bound, index + 1), (nextafter(bound, inf), index + 2)):
+                point = analyze(samples(480, hr=value))["points"][0]
+                self.assertEqual(point["hr_zone"], zone)
+                self.assertEqual(point["hr_zone_dominance_pct"], 100)
+
     def test_zone_boundary_fluctuation_does_not_reject_valid_data(self):
-        rows = samples(480, hr=139)
+        rows = samples(480, hr=134)
         for row in rows[::2]:
-            row["hr_bpm"] = 141
+            row["hr_bpm"] = 136
 
         result = analyze(rows)
         point = result["points"][0]
 
         self.assertEqual(result["diagnostics"]["valid_windows"], 1)
-        self.assertEqual(point["representative_hr_bpm"], 140)
+        self.assertEqual(point["representative_hr_bpm"], 135)
         self.assertEqual(point["hr_zone"], 2)
         self.assertEqual(point["hr_zone_dominance_pct"], 50)
         self.assertEqual(point["quality"], "MEDIUM")

@@ -104,7 +104,7 @@ HR_ZONE_COLORS = {
     "3 Tempo": "#228B22",
     "4 SubThreshold": "#FFD700",
     "5a Threshold": "#FF69B4",
-    "5b Aerobic Capacity": "#FF0000",
+    "5b High Intensity": "#FF0000",
     "5c Anaerobic": "#8A2BE2",
 }
 UNCLASSIFIED_HR_COLOR = "#D3D3D3"
@@ -819,11 +819,11 @@ def _power_hr_curve_figure(go, curves: list[dict], hr_zone_bounds: list[float]):
     zone_colors = list(HR_ZONE_COLORS.values())
     for index, bound in enumerate(hr_zone_bounds):
         figure.add_hline(
-            y=bound,
+            y=bound - 1,
             line_color=zone_colors[min(index + 1, len(zone_colors) - 1)],
             line_width=2,
             line_dash="dot",
-            annotation_text=f"HR zone boundary · {bound:g} bpm",
+            annotation_text=f"HR zone boundary · {bound - 1:g} bpm",
             annotation_position="top left",
         )
     figure.update_layout(
@@ -1201,7 +1201,7 @@ def _render_power_hr_view(
             reference = references[-1]
             st.caption(
                 f"Zone lines use {reference['date']} effective HR boundaries "
-                f"({', '.join(str(value) for value in zone_bounds)} bpm). "
+                f"({', '.join(str(value - 1) for value in zone_bounds)} bpm). "
                 "Historical boundaries can vary between activities."
             )
         curves = []
@@ -1266,11 +1266,11 @@ def _render_power_hr_view(
             for index, bound in enumerate(zone_bounds):
                 zone_colors = list(HR_ZONE_COLORS.values())
                 trend.add_hline(
-                    y=bound,
+                    y=bound - 1,
                     line_color=zone_colors[min(index + 1, len(zone_colors) - 1)],
                     line_width=1,
                     line_dash="dot",
-                    annotation_text=f"HR zone · {bound:g} bpm",
+                    annotation_text=f"HR zone · {bound - 1:g} bpm",
                 )
             st.plotly_chart(trend, width="stretch")
             st.caption(
@@ -1326,7 +1326,7 @@ def _render_power_hr_view(
                     "Temperature (°C)": activity["context"].get("temperature_c"),
                     "FTP (W)": activity["effective_ftp_w"],
                     "Work (kJ)": activity["total_work_kj"],
-                    "HR bounds (bpm)": activity["hr_zone_bounds"],
+                    "HR bounds (bpm)": [bound - 1 for bound in (activity["hr_zone_bounds"] or [])],
                     "Data status": activity["reason"] or "available",
                 }
                 for label, bucket in available_periods

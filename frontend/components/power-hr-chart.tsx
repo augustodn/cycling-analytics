@@ -22,7 +22,7 @@ export function PowerHRChart({ title, series, bounds = [], timeAxis = false }: {
   const y = (value: number) => height - bottom - (value - minY) / (maxY - minY) * (height - top - bottom);
   const formatX = (value: number) => timeAxis ? new Date(value).toISOString().slice(0, 10) : String(Math.round(value));
   const colors = ["#17231f", "#167c52", "#5966bd", "#b65d21", "#8d3478", "#246c83"];
-  const zoneName = (index: number) => bounds.length === 6 && index >= 4 ? ["Z5a", "Z5b", "Z5c"][index - 4] : `Z${index + 1}`;
+  const zoneName = (index: number) => [5, 6].includes(bounds.length) && index >= 4 ? ["Z5a", "Z5b", "Z5c"][index - 4] : `Z${index + 1}`;
   const low = points.filter((point) => point.status && point.status !== "ok").length;
   return <section className="panel chart-panel">
     <h2>{title}</h2>
@@ -30,8 +30,8 @@ export function PowerHRChart({ title, series, bounds = [], timeAxis = false }: {
       <title>{title}</title>
       <desc>Solid curves: current selection. Dashed curves: comparison. Hollow points: low confidence. Horizontal colored lines mark reference HR zone boundaries.</desc>
       {bounds.length > 0 && Array.from({ length: bounds.length + 1 }, (_, index) => {
-        const lower = Math.max(minY, bounds[index - 1] ?? minY);
-        const upper = Math.min(maxY, bounds[index] ?? maxY);
+        const lower = Math.max(minY, (bounds[index - 1] ?? minY + 1) - 1);
+        const upper = Math.min(maxY, (bounds[index] ?? maxY + 1) - 1);
         return upper > lower && <rect key={`zone-${index}`} x={left} y={y(upper)} width={width - left - right} height={y(lower) - y(upper)} fill={HR_ZONE_COLORS[index % HR_ZONE_COLORS.length]} opacity="0.09" />;
       })}
       {Array.from({ length: 5 }, (_, index) => {
@@ -39,8 +39,8 @@ export function PowerHRChart({ title, series, bounds = [], timeAxis = false }: {
         return <g key={`y-${index}`}><line x1={left} x2={width - right} y1={y(value)} y2={y(value)} stroke="#dce5e0" /><text x={left - 8} y={y(value) + 4} textAnchor="end" fontSize="12">{Math.round(value)}</text></g>;
       })}
       {bounds.map((bound, index) => <g key={bound}>
-        <line x1={left} x2={width - right} y1={y(bound)} y2={y(bound)} stroke={HR_ZONE_COLORS[(index + 1) % HR_ZONE_COLORS.length]} strokeWidth="2" />
-         <text x={width - right + 6} y={y(bound) + 4} fontSize="11">{zoneName(index)} / {zoneName(index + 1)} · {bound} bpm</text>
+        <line x1={left} x2={width - right} y1={y(bound - 1)} y2={y(bound - 1)} stroke={HR_ZONE_COLORS[(index + 1) % HR_ZONE_COLORS.length]} strokeWidth="2" />
+         <text x={width - right + 6} y={y(bound - 1) + 4} fontSize="11">{zoneName(index)} / {zoneName(index + 1)} · {bound - 1} bpm</text>
       </g>)}
       <line x1={left} x2={width - right} y1={height - bottom} y2={height - bottom} stroke="#64736d" />
       <line x1={left} x2={left} y1={top} y2={height - bottom} stroke="#64736d" />

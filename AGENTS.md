@@ -4,7 +4,7 @@
 - **Age:** 40
 - **Sex:** Male
 - **FTP:** 285W
-- **Threshold HR:** 156 bpm
+- **Threshold HR:** 157 bpm
 - **Weight:** 75 kg
 - **Weekly Training Time:** ~8-10 hrs
 - **Workout Days:** Monday, Tuesday, Wednesday, Thursday, Friday, Saturday
@@ -19,14 +19,15 @@
 - **Post-HIIT Nutrition:** Carbs intake after high-intensity sessions
 
 ## Heart Rate Zones
-| Zone | HR Range (bpm) |
-|------|----------------|
-| Zone 1 | ≤ 128 |
-| Zone 2 | 129-136 |
-| Zone 3 | 137-145 |
-| Zone 4 | 146-156 |
-| Zone 5a | 157-160 |
-| Zone 5b+ | ≥ 161 |
+| Zona | % FTHR | FC (bpm) |
+|---|---:|---:|
+| Z1 – Recuperación | <78% | ≤122 |
+| Z2 – Resistencia aeróbica | 78–86% | >122 y ≤135 |
+| Z3 – Tempo | 87–93% | >135 y ≤146 |
+| Z4 – Subumbral | 94–99% | >146 y ≤156 |
+| Z5a – Umbral | 100–102% | >156 y ≤160 |
+| Z5b – Alta intensidad | >102% a 105,1% aprox. | >160 y ≤165 |
+| Z5c – Anaeróbica | >105,1% aprox. | >165 |
 
 ## Training Preferences
 - High cadence in Zone 2 (90-100 rpm)

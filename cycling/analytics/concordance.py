@@ -1,6 +1,6 @@
 """Power/HR zone comparison with data validity separate from window quality."""
 
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 from collections import Counter
 from datetime import datetime, timedelta
 from math import ceil, isfinite
@@ -106,7 +106,7 @@ def analyze_power_hr_windows(
         else []
     )
     hr_bounds = (
-        [float(bound) for bound in parameters.hr_zone_bounds] if parameters else []
+        [float(bound) - 1 for bound in parameters.hr_zone_bounds] if parameters else []
     )
     activity_start = datetime.fromisoformat(start_time.replace("Z", "+00:00"))
 
@@ -187,7 +187,7 @@ def analyze_power_hr_windows(
                 bisect_right(power_bounds, value) + 1 for value in powers
             )
             hr_zone_counts = Counter(
-                bisect_right(hr_bounds, value) + 1 for value in heart_rates
+                bisect_left(hr_bounds, value) + 1 for value in heart_rates
             )
             power_dominance = 100 * max(power_zone_counts.values()) / len(powers)
             hr_dominance = 100 * max(hr_zone_counts.values()) / len(heart_rates)
@@ -239,7 +239,7 @@ def analyze_power_hr_windows(
             diagnostics["quality_counts"][quality] += 1
 
             power_zone = bisect_right(power_bounds, representative_power) + 1
-            hr_zone = bisect_right(hr_bounds, representative_hr) + 1
+            hr_zone = bisect_left(hr_bounds, representative_hr) + 1
             timestamp = activity_start + timedelta(
                 seconds=current[last - 1]["elapsed_s"] + 1
             )

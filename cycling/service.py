@@ -18,7 +18,7 @@ from cycling.analytics.power_hr import (
     analyze_power_hr,
     hr_at_target_power,
 )
-from cycling.analytics.zones import HR_ZONE_DEFINITIONS
+from cycling.analytics.zones import HR_ZONE_DEFINITIONS, hr_zone_label
 from cycling.models import (
     ActivityContext,
     ActivityRequest,
@@ -1230,11 +1230,11 @@ class CyclingService:
                 "matrix_seconds": matrix,
                 "hr_zones": [
                     {
-                        "label": f"HR Z{index + 1}",
-                        "lower_bpm": hr_zone_bounds[index - 1]
+                        "label": hr_zone_label(index, hr_zone_count),
+                        "lower_bpm": hr_zone_bounds[index - 1] - 1
                         if index > 0 and index - 1 < len(hr_zone_bounds)
                         else None,
-                        "upper_bpm": hr_zone_bounds[index]
+                        "upper_bpm": hr_zone_bounds[index] - 1
                         if index < len(hr_zone_bounds)
                         else None,
                     }

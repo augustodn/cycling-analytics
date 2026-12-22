@@ -59,32 +59,12 @@ def test_zones_without_parameters():
 def test_hr_distribution_assigns_zone_boundaries():
     samples = [
         {"elapsed_s": index, "active": True, "hr_bpm": hr}
-        for index, hr in enumerate(
-            [
-                126,
-                127,
-                138,
-                139,
-                140,
-                144,
-                145,
-                146,
-                153,
-                154,
-                155,
-                158,
-                159,
-                160,
-                164,
-                165,
-                166,
-            ]
-        )
+        for index, hr in enumerate([122, 123, 135, 136, 146, 147, 156, 157, 160, 161, 165, 166])
     ]
 
     result = calculate_hr_zone_distribution(samples)
 
-    assert result["seconds"] == [1, 3, 3, 3, 3, 3, 1]
+    assert result["seconds"] == [1, 2, 2, 2, 2, 2, 1]
     assert result["unknown_seconds"] == 0
     assert [zone["label"] for zone in result["zones"]] == [
         "1 Recovery",
@@ -92,7 +72,7 @@ def test_hr_distribution_assigns_zone_boundaries():
         "3 Tempo",
         "4 SubThreshold",
         "5a Threshold",
-        "5b Aerobic Capacity",
+        "5b High Intensity",
         "5c Anaerobic",
     ]
 
@@ -115,5 +95,15 @@ def test_hr_distribution_uses_each_athletes_declared_boundaries():
         "HR Z4",
         "HR Z5",
     ]
-    assert result["zones"][0]["hr_range"] == "< 127 bpm"
-    assert result["zones"][-1]["hr_range"] == "≥ 158 bpm"
+    assert result["zones"][0]["hr_range"] == "≤ 126 bpm"
+    assert result["zones"][-1]["hr_range"] == "> 157 bpm"
+
+
+def test_hr_distribution_fractional_boundaries():
+    from math import nextafter, inf
+
+    bounds = (123, 136, 147, 157, 161, 166)
+    values = [value for bound in bounds for value in (bound - 1, nextafter(bound - 1, inf))]
+    samples = [{"elapsed_s": i, "active": True, "hr_bpm": value} for i, value in enumerate(values)]
+    for parameters in (None, DummyParams(hr_zone_bounds=bounds)):
+        assert calculate_hr_zone_distribution(samples, parameters)["seconds"] == [1, 2, 2, 2, 2, 2, 1]

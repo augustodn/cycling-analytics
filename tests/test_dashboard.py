@@ -331,7 +331,7 @@ class DashboardTests(unittest.TestCase):
                 "3 Tempo",
                 "4 SubThreshold",
                 "5a Threshold",
-                "5b Aerobic Capacity",
+                "5b High Intensity",
                 "5c Anaerobic",
             )
         ]
@@ -361,7 +361,7 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(colors["3 Tempo"], "#228B22")
         self.assertEqual(colors["4 SubThreshold"], "#FFD700")
         self.assertEqual(colors["5a Threshold"], "#FF69B4")
-        self.assertEqual(colors["5b Aerobic Capacity"], "#FF0000")
+        self.assertEqual(colors["5b High Intensity"], "#FF0000")
         self.assertEqual(colors["5c Anaerobic"], "#8A2BE2")
         self.assertEqual(colors["Unclassified / no HR"], "#D3D3D3")
         load_trace = next(
@@ -390,7 +390,7 @@ class DashboardTests(unittest.TestCase):
                 "3 Tempo",
                 "4 SubThreshold",
                 "5a Threshold",
-                "5b Aerobic Capacity",
+                "5b High Intensity",
                 "5c Anaerobic",
             )
         ]

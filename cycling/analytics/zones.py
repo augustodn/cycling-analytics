@@ -33,14 +33,20 @@ from cycling.analytics.types import (
 )
 
 HR_ZONE_DEFINITIONS = (
-    ("1 Recovery", "0–81%", "0–126 bpm", 0, 126),
-    ("2 Aerobic", "82–89%", "127–139 bpm", 127, 139),
-    ("3 Tempo", "90–93%", "140–145 bpm", 140, 145),
-    ("4 SubThreshold", "94–99%", "146–154 bpm", 146, 154),
-    ("5a Threshold", "100–102%", "155–159 bpm", 155, 159),
-    ("5b Aerobic Capacity", "103–106%", "160–165 bpm", 160, 165),
-    ("5c Anaerobic", "107%+", "166 bpm+", 166, None),
+    ("1 Recovery", "<78%", "≤122 bpm", 0, 122),
+    ("2 Aerobic", "78–86%", ">122–135 bpm", 122, 135),
+    ("3 Tempo", "87–93%", ">135–146 bpm", 135, 146),
+    ("4 SubThreshold", "94–99%", ">146–156 bpm", 146, 156),
+    ("5a Threshold", "100–102%", ">156–160 bpm", 156, 160),
+    ("5b High Intensity", "102–105.1%", ">160–165 bpm", 160, 165),
+    ("5c Anaerobic", ">105.1%", ">165 bpm", 165, None),
 )
+
+
+def hr_zone_label(index: int, count: int) -> str:
+    if count in (6, 7) and index >= 4:
+        return ("HR Z5a", "HR Z5b", "HR Z5c")[index - 4]
+    return f"HR Z{index + 1}"
 
 
 def calculate_hr_zone_distribution(
@@ -52,14 +58,14 @@ def calculate_hr_zone_distribution(
     if not personalized:
         definitions = HR_ZONE_DEFINITIONS
     else:
-        bounds = list(parameters.hr_zone_bounds)
+        bounds = [bound - 1 for bound in parameters.hr_zone_bounds]
         definitions = tuple(
             (
-                f"HR Z{index + 1}",
+                hr_zone_label(index, len(bounds) + 1),
                 "Athlete configured",
-                (f"< {upper:g} bpm" if index == 0 else f"{lower:g}–< {upper:g} bpm")
+                (f"≤ {upper:g} bpm" if index == 0 else f"> {lower:g}–≤ {upper:g} bpm")
                 if upper is not None
-                else f"≥ {lower:g} bpm",
+                else f"> {lower:g} bpm",
                 lower,
                 upper,
             )
@@ -81,11 +87,7 @@ def calculate_hr_zone_distribution(
             (
                 index
                 for index, (_, _, _, lower, upper) in enumerate(definitions)
-                if hr_bpm >= lower
-                and (
-                    upper is None
-                    or (hr_bpm < upper if personalized else hr_bpm <= upper)
-                )
+                if hr_bpm >= lower and (upper is None or hr_bpm <= upper)
             ),
             None,
         )
@@ -186,7 +188,7 @@ def calculate_zone_seconds(
             hr_3zone[z3_idx] += 1
 
             bin_idx = next(
-                (i for i, bound in enumerate(hr_bounds) if h_val < bound),
+                (i for i, bound in enumerate(hr_bounds) if h_val <= bound - 1),
                 len(hr_bounds),
             )
             full_hr[bin_idx] += 1
