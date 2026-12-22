@@ -599,7 +599,36 @@ def _render_power_skills(
         )
 
 
-def _weekly_training_figure(go, data: dict):
+def _add_ctl_healthy_band(go, chart, days):
+    weeks = {}
+    for day in days:
+        ctl = day.get("ctl")
+        if ctl is None:
+            continue
+        current_date = date.fromisoformat(str(day["date"]))
+        week = current_date - timedelta(days=current_date.weekday())
+        weeks.setdefault(week, []).append((str(day["date"]), float(ctl)))
+    previous_ctl = None
+    added_band = False
+    for entries in weeks.values():
+        if previous_ctl is not None:
+            dates = [entry[0] for entry in entries]
+            chart.add_scatter(
+                x=dates + dates[::-1],
+                y=[previous_ctl + 8] * len(dates) + [previous_ctl + 5] * len(dates),
+                fill="toself",
+                fillcolor="rgba(46, 160, 90, 0.18)",
+                line={"width": 0},
+                name="Healthy CTL gain (+5 to +8)",
+                legendgroup="ctl_healthy_band",
+                showlegend=not added_band,
+                hovertemplate="Healthy weekly CTL target: %{y:.1f}<extra></extra>",
+            )
+            added_band = True
+        previous_ctl = entries[-1][1]
+
+
+def _weekly_training_figure(go, data: dict, *, use_trimp: bool = False):
     weeks = data.get("weeks", [])
     labels = [week["iso_week"] for week in weeks]
     week_starts = [week["week_start"] for week in weeks]
@@ -632,30 +661,58 @@ def _weekly_training_figure(go, data: dict):
             "<br>Total cycling: %{customdata[0]:.2f} h<extra></extra>"
         ),
     )
-    figure.add_scatter(
-        x=week_starts,
-        y=[week.get("load_total") for week in weeks],
-        mode="lines+markers",
-        name="Training load (power + HR estimate)",
-        yaxis="y2",
-        text=labels,
-        customdata=[
-            [
-                week.get("load_power", 0),
-                week.get("load_hr", 0),
-                week.get("load_power_activity_count", 0),
-                week.get("load_hr_activity_count", 0),
-                week.get("load_unavailable_activity_count", 0),
-            ]
-            for week in weeks
-        ],
-        hovertemplate=(
-            "%{text}<br>Training load: %{y:.0f} points"
-            "<br>Power load: %{customdata[0]:.0f} (%{customdata[2]} rides)"
-            "<br>HR estimate: %{customdata[1]:.0f} (%{customdata[3]} rides)"
-            "<br>Unavailable: %{customdata[4]} rides<extra></extra>"
-        ),
-    )
+    if use_trimp:
+        scores = []
+        for week in weeks:
+            zone_seconds = week["hr_zone_seconds"]
+            if not any(zone_seconds) and week["activity_count"]:
+                scores.append(None)
+                continue
+            scores.append(
+                sum(
+                    seconds * min(zone, 5)
+                    for zone, seconds in enumerate(zone_seconds, start=1)
+                )
+                / 60
+            )
+        figure.add_scatter(
+            x=week_starts,
+            y=scores,
+            mode="lines+markers",
+            name="Adapted Edwards TRIMP",
+            yaxis="y2",
+            text=labels,
+            customdata=[week["unclassified_seconds"] / 3600 for week in weeks],
+            hovertemplate=(
+                "%{text}<br>TRIMP: %{y:.0f} points"
+                "<br>Time without classified HR: %{customdata:.2f} h<extra></extra>"
+            ),
+        )
+    else:
+        figure.add_scatter(
+            x=week_starts,
+            y=[week.get("load_total") for week in weeks],
+            mode="lines+markers",
+            name="Training load (power + HR estimate)",
+            yaxis="y2",
+            text=labels,
+            customdata=[
+                [
+                    week.get("load_power", 0),
+                    week.get("load_hr", 0),
+                    week.get("load_power_activity_count", 0),
+                    week.get("load_hr_activity_count", 0),
+                    week.get("load_unavailable_activity_count", 0),
+                ]
+                for week in weeks
+            ],
+            hovertemplate=(
+                "%{text}<br>Training load: %{y:.0f} points"
+                "<br>Power load: %{customdata[0]:.0f} (%{customdata[2]} rides)"
+                "<br>HR estimate: %{customdata[1]:.0f} (%{customdata[3]} rides)"
+                "<br>Unavailable: %{customdata[4]} rides<extra></extra>"
+            ),
+        )
     figure.update_layout(
         barmode="stack",
         title="Weekly Cycling Hours, HR Zones and Training Load",
@@ -663,7 +720,7 @@ def _weekly_training_figure(go, data: dict):
         yaxis_title="Training time (hours)",
         yaxis={"rangemode": "tozero"},
         yaxis2={
-            "title": "Training load (TSS scale)",
+            "title": "TRIMP (points)" if use_trimp else "Training load (TSS scale)",
             "overlaying": "y",
             "side": "right",
             "rangemode": "tozero",
@@ -1836,19 +1893,38 @@ def run():
 
             end = datetime.now(UTC).date()
             st.subheader("Weekly Cycling Training")
+            load_metric = st.segmented_control(
+                "Weekly load metric",
+                ["TSS", "Adapted Edwards TRIMP"],
+                default="TSS",
+                key="weekly_load_metric",
+            )
+            use_trimp = load_metric == "Adapted Edwards TRIMP"
             st.caption(
                 "All cycling modalities combined. HR-zone segments use the same zones "
                 "as Heart Rate Distribution; remainder includes time without classified HR. "
-                "Training load uses power when available and calibrated HR otherwise; "
-                "HR values are estimates, not physiological certainty. The chart opens "
+                "The chart opens "
                 "on the latest 12 weeks; drag the lower slider to browse older weeks."
             )
+            if use_trimp:
+                st.caption(
+                    "Each minute in HR zones 1–4 adds 1–4 points, respectively. "
+                    "Zones 5a, 5b and 5c each add 5 points per minute. "
+                    "The score uses classified HR time only. Weeks with rides but no "
+                    "classified HR appear as gaps."
+                )
+            else:
+                st.caption(
+                    "TSS uses power when available and calibrated HR estimates otherwise."
+                )
             try:
                 training_payload = _cached_weekly_cycling_training(
                     settings.data_dir, end.isoformat(), mode
                 )
                 st.plotly_chart(
-                    _weekly_training_figure(go, training_payload["data"]),
+                    _weekly_training_figure(
+                        go, training_payload["data"], use_trimp=use_trimp
+                    ),
                     width="stretch",
                 )
             except Exception as exc:
@@ -1874,18 +1950,22 @@ def run():
                         value=f"{last_day.get('ctl', 0):.1f}",
                     )
                     chart = go.Figure(
-                        go.Scatter(
-                            x=[day["date"] for day in global_days],
-                            y=[day.get("ctl") for day in global_days],
-                            name="CTL",
-                            mode="lines",
-                        )
+                    )
+                    _add_ctl_healthy_band(go, chart, global_days)
+                    chart.add_scatter(
+                        x=[day["date"] for day in global_days],
+                        y=[day.get("ctl") for day in global_days],
+                        name="CTL",
+                        mode="lines",
                     )
                     chart.update_layout(
                         title="Chronic Training Load (42-day)",
                         xaxis_title="Date",
                         yaxis_title="CTL",
-                        yaxis={"range": [0, max(1.0, max_ctl * 1.05)]},
+                        yaxis={"range": [0, max(1.0, max_ctl + 8)]},
+                    )
+                    st.caption(
+                        "Healthy weekly CTL gain: 5–8 points above the previous week."
                     )
                     st.plotly_chart(chart, width="stretch")
                 else:
@@ -2474,7 +2554,11 @@ def run():
                 days = result.data.get("days", [])
                 if days:
                     st.markdown(LOAD_CURVE_EXPLANATION)
+                    st.caption(
+                        "Healthy weekly CTL gain: 5–8 points above the previous week."
+                    )
                     chart = go.Figure()
+                    _add_ctl_healthy_band(go, chart, days)
                     for metric in ("ctl", "atl", "tsb"):
                         chart.add_scatter(
                             x=[d["date"] for d in days],

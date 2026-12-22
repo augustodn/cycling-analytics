@@ -1,5 +1,6 @@
 """Exercise every dashboard selector without a browser or private data."""
 
+import json
 import sys
 import tempfile
 import unittest
@@ -9,6 +10,7 @@ from unittest.mock import Mock, patch
 
 from streamlit.testing.v1 import AppTest
 
+from cycling.analytics.zones import calculate_hr_zone_distribution
 from cycling.dashboard import (
     POWER_SKILL_DURATIONS,
     POWER_SKILL_GROUPS,
@@ -339,6 +341,7 @@ class DashboardTests(unittest.TestCase):
             "weeks": [
                 {
                     "iso_week": "2026-W01",
+                    "week_start": "2025-12-29",
                     "total_seconds": 3600,
                     "hr_zone_seconds": [1] * 7,
                     "unclassified_seconds": 3593,
@@ -372,6 +375,40 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(load_trace.yaxis, "y2")
         self.assertEqual(list(load_trace.y), [100])
         self.assertEqual(list(load_trace.customdata[0]), [60, 40, 1, 1, 0])
+
+    def test_weekly_trimp_uses_classified_hr_and_handles_missing_weeks(self):
+        import plotly.graph_objects as go
+
+        data = {
+            "zones": calculate_hr_zone_distribution([])["zones"],
+            "weeks": [
+                {
+                    "iso_week": f"2026-W{index:02d}",
+                    "week_start": f"2026-01-{day:02d}",
+                    "activity_count": count,
+                    "total_seconds": sum(seconds) + unclassified,
+                    "hr_zone_seconds": seconds,
+                    "unclassified_seconds": unclassified,
+                    "load_total": 100,
+                }
+                for index, (day, count, seconds, unclassified) in enumerate(
+                    [
+                        (5, 2, [60, 60, 60, 60, 60, 120, 180], 1800),
+                        (12, 1, [0] * 7, 3600),
+                        (19, 0, [0] * 7, 0),
+                    ],
+                    start=2,
+                )
+            ],
+        }
+
+        figure = _weekly_training_figure(go, data, use_trimp=True)
+        trace = figure.data[-1]
+
+        self.assertEqual(figure.layout.yaxis2.title.text, "TRIMP (points)")
+        self.assertEqual(trace.name, "Adapted Edwards TRIMP")
+        self.assertEqual(list(trace.y), [40, None, 0])
+        self.assertEqual(list(trace.customdata), [0.5, 1, 0])
 
     def test_hr_distribution_uses_weekly_training_zone_colors(self):
         import plotly.graph_objects as go
@@ -456,6 +493,17 @@ class DashboardTests(unittest.TestCase):
                 # Overview
                 app.sidebar.selectbox[0].set_value("Overview").run()
                 self.assertEqual(len(app.exception), 0)
+                self.assertEqual(
+                    app.segmented_control(key="weekly_load_metric").value, "TSS"
+                )
+                app.segmented_control(key="weekly_load_metric").set_value(
+                    "Adapted Edwards TRIMP"
+                ).run()
+                self.assertEqual(len(app.exception), 0)
+                weekly_chart = json.loads(app.get("plotly_chart")[0].proto.spec)
+                self.assertEqual(
+                    weekly_chart["data"][-1]["name"], "Adapted Edwards TRIMP"
+                )
 
                 # Progress
                 app.sidebar.selectbox[0].set_value("Progress").run()

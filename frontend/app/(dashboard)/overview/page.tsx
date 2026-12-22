@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { ActivityTable, type Activity } from "@/components/activity-table";
-import { BarChart, MetricGrid } from "@/components/charts";
+import { BarChart, LineChart, MetricGrid } from "@/components/charts";
 import { cyclingApi, postJson, type ToolResult } from "@/lib/cycling-api";
+import { ctlHealthyBand } from "@/lib/ctl-band";
 
 async function RecentActivities() {
   const activityResult = await cyclingApi<ToolResult<{ activities: Activity[] }>>("activities");
@@ -22,14 +23,15 @@ async function WeeklyTraining({ today }: { today: string }) {
 }
 
 async function LoadMetrics({ start, today }: { start: string; today: string }) {
-  const loadResult = await cyclingApi<ToolResult>("load", postJson("", { start, end: today, modality: "all" }));
+  const chartStart = new Date(new Date(`${start}T00:00:00Z`).getTime() - 14 * 86_400_000).toISOString().slice(0, 10);
+  const loadResult = await cyclingApi<ToolResult>("load", postJson("", { start: chartStart, end: today, modality: "all" }));
   const days = (loadResult.data as { days?: Array<{ date: string; ctl?: number; atl?: number; tsb?: number }> }).days ?? [];
   const lastDay = days.at(-1);
-  return <MetricGrid values={[
-    ["CTL", lastDay?.ctl?.toFixed(1) ?? "N/A"],
-    ["ATL", lastDay?.atl?.toFixed(1) ?? "N/A"],
-    ["TSB", lastDay?.tsb?.toFixed(1) ?? "N/A"],
-  ]} />;
+  const visible = days.filter((day) => day.date >= start);
+  return <>
+    <MetricGrid values={[["CTL", lastDay?.ctl?.toFixed(1) ?? "N/A"], ["ATL", lastDay?.atl?.toFixed(1) ?? "N/A"], ["TSB", lastDay?.tsb?.toFixed(1) ?? "N/A"]]} />
+    <LineChart title="CTL" labels={visible.map((day) => day.date)} series={[{ name: "CTL", values: visible.map((day) => day.ctl ?? null) }]} band={ctlHealthyBand(days).slice(days.length - visible.length)} />
+  </>;
 }
 
 async function PowerCurve() {

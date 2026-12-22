@@ -1,5 +1,6 @@
 import { LineChart, MetricGrid } from "@/components/charts";
 import { cyclingApi, postJson, type ToolResult } from "@/lib/cycling-api";
+import { ctlHealthyBand } from "@/lib/ctl-band";
 
 export default async function LoadPage() {
   const now = new Date();
@@ -17,6 +18,6 @@ export default async function LoadPage() {
       { name: "CTL", values: days.map((day) => day.ctl ?? null) },
       { name: "ATL", values: days.map((day) => day.atl ?? null) },
       { name: "TSB", values: days.map((day) => day.tsb ?? null) },
-    ]} />
+    ]} band={ctlHealthyBand(days)} />
   </>;
 }
